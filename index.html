@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JRPGdle — Endless 16-Bit JRPG Guessing Game</title>
+  <meta name="description" content="Guess the mystery JRPG from iconic classics in a nostalgic 16-bit JRPG menu interface." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Subtle CRT scanlines & retro starry background -->
+  <div class="crt-scanlines" aria-hidden="true"></div>
+  <div class="starfield" aria-hidden="true"></div>
+
+  <!-- Reusable SVG Sprite Definitions (Pointing Hand, Crystal, Speaker Icons) -->
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- Classic 16-bit gloved pointing hand cursor -->
+      <g id="icon-hand">
+        <path fill="#05091a" d="M0 5h10V3h4v2h4v1h4v3h-4v1h-2v2h-2v2H6v-2H4v-1H0V5z"/>
+        <path fill="#ffffff" d="M1 6h9V4h3v2h8v2h-7v1h2v1h-2v1h1v1h-2v1H7v-1H5v-1H1V6z"/>
+        <path fill="#c4d4ff" d="M1 9h4v1h2v1h6v1H7v-1H5v-1H1V9zm13-2h7v1h-7V7z"/>
+        <rect x="2" y="6" width="2" height="4" fill="#89a5f0"/>
+      </g>
+      <!-- Crystal emblem -->
+      <g id="icon-crystal">
+        <polygon points="10,1 18,9 10,23 2,9" fill="#5ce1ff" stroke="#ffffff" stroke-width="1.5"/>
+        <polygon points="10,1 18,9 10,11" fill="#c7f6ff"/>
+        <polygon points="10,11 18,9 10,23" fill="#2388d9"/>
+      </g>
+      <!-- Speaker ON -->
+      <g id="icon-sound-on">
+        <path fill="currentColor" d="M3 8h4l5-4v14l-5-4H3V8zm12-1h2v8h-2V7zm3-3h2v14h-2V4z"/>
+      </g>
+      <!-- Speaker OFF -->
+      <g id="icon-sound-off">
+        <path fill="currentColor" d="M3 8h4l5-4v14l-5-4H3V8zm12 1.5l1.5-1.5L19 10.5 21.5 8 23 9.5 20.5 12 23 14.5 21.5 16 19 13.5 16.5 16 15 14.5 17.5 12 15 9.5z"/>
+      </g>
+    </defs>
+  </svg>
+
+  <div class="app-shell">
+    <!-- Top Party Status / Header Window -->
+    <header class="jrpg-window header-window">
+      <div class="brand-block">
+        <svg class="brand-crystal" viewBox="0 0 20 24" aria-hidden="true">
+          <use href="#icon-crystal"></use>
+        </svg>
+        <div class="brand-text">
+          <h1 class="game-title">JRPGdle</h1>
+          <p class="game-subtitle">ENDLESS 16-BIT JRPG QUEST</p>
+        </div>
+      </div>
+
+      <div class="hud-bar" role="status" aria-live="polite">
+        <div class="stat-pill" title="Current winning streak">
+          <span class="stat-label">STREAK</span>
+          <span class="stat-value" id="stat-streak">0</span>
+        </div>
+        <div class="stat-pill" title="All-time best streak">
+          <span class="stat-label">BEST</span>
+          <span class="stat-value stat-gold" id="stat-best">0</span>
+        </div>
+        <div class="stat-pill" id="stat-pool-pill" title="Unique JRPGs cleared in the current game pool">
+          <span class="stat-label">POOL</span>
+          <span class="stat-value" id="stat-pool">0/--</span>
+        </div>
+
+        <div class="hud-actions">
+          <button
+            type="button"
+            id="btn-help"
+            class="jrpg-icon-btn"
+            aria-label="How to Play"
+            title="How to Play &amp; Legend"
+          >
+            <span class="pixel-q">?</span>
+          </button>
+          <button
+            type="button"
+            id="btn-mute"
+            class="jrpg-icon-btn"
+            aria-label="Toggle Sound Effects"
+            aria-pressed="false"
+            title="Toggle Retro SFX (M)"
+          >
+            <svg class="sound-svg" viewBox="0 0 24 22" aria-hidden="true">
+              <use id="sound-icon-use" href="#icon-sound-on"></use>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Battle / Command Area -->
+    <main class="main-content">
+      <!-- Command Input & HP Gauge Window -->
+      <section class="jrpg-window command-window" aria-label="Guess Command Menu">
+        <div class="command-top-row">
+          <div class="hp-status">
+            <span class="quest-badge" id="quest-number">QUEST #1</span>
+            <div class="hp-meter-wrap" title="Remaining guesses this round">
+              <span class="hp-label">HP</span>
+              <div class="hp-bar-track" role="progressbar" id="hp-progressbar" aria-valuemin="0" aria-valuemax="8" aria-valuenow="8">
+                <div class="hp-bar-fill" id="hp-bar-fill"></div>
+              </div>
+              <span class="hp-numbers" id="hp-numbers">8 / 8</span>
+            </div>
+          </div>
+
+          <div class="command-top-actions">
+            <button type="button" id="btn-give-up" class="jrpg-btn jrpg-btn-danger">
+              <svg class="menu-hand" viewBox="0 0 24 16" aria-hidden="true"><use href="#icon-hand"></use></svg>
+              <span>GIVE UP</span>
+            </button>
+            <button type="button" id="btn-next-inline" class="jrpg-btn jrpg-btn-gold hidden">
+              <svg class="menu-hand" viewBox="0 0 24 16" aria-hidden="true"><use href="#icon-hand"></use></svg>
+              <span>NEXT QUEST</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Autocomplete Form -->
+        <form id="guess-form" class="guess-form" autocomplete="off">
+          <div class="search-field-wrap">
+            <label for="game-search" class="sr-only">Search and guess a JRPG</label>
+            <div class="search-input-box">
+              <span class="search-prompt" aria-hidden="true">▶</span>
+              <input
+                type="text"
+                id="game-search"
+                class="search-input"
+                placeholder="Enter a JRPG title or shorthand (e.g. Chrono Trigger, FF7, P5R)..."
+                aria-autocomplete="list"
+                aria-controls="autocomplete-list"
+                aria-expanded="false"
+                spellcheck="false"
+              />
+              <button type="button" id="btn-clear-search" class="clear-btn hidden" aria-label="Clear search">✕</button>
+            </div>
+
+            <!-- Live Autocomplete Dropdown -->
+            <ul
+              id="autocomplete-list"
+              class="jrpg-window autocomplete-dropdown hidden"
+              role="listbox"
+              aria-label="Matching JRPGs"
+            ></ul>
+          </div>
+
+          <button type="submit" id="btn-submit-guess" class="jrpg-btn jrpg-btn-primary">
+            <svg class="menu-hand" viewBox="0 0 24 16" aria-hidden="true"><use href="#icon-hand"></use></svg>
+            <span>GUESS</span>
+          </button>
+        </form>
+
+        <!-- Feedback Message Bar -->
+        <div id="status-message" class="status-message" role="status" aria-live="polite">
+          A mysterious JRPG blocks your path! Select any classic to reveal clues.
+        </div>
+      </section>
+
+      <!-- Comparison Grid Window -->
+      <section class="jrpg-window grid-window" aria-label="Guess Comparison Table">
+        <div class="grid-header-bar">
+          <h2 class="section-heading">BATTLE LOG</h2>
+          <div class="legend-inline" aria-label="Tile color legend">
+            <span class="legend-chip"><i class="swatch swatch-exact"></i> Exact</span>
+            <span class="legend-chip"><i class="swatch swatch-partial"></i> Partial (±3 yrs / shared)</span>
+            <span class="legend-chip"><i class="swatch swatch-miss"></i> Miss</span>
+            <span class="legend-chip"><strong>▲</strong> Later / <strong>▼</strong> Earlier</span>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="comparison-table" id="comparison-table">
+            <thead>
+              <tr>
+                <th scope="col" class="col-game">JRPG</th>
+                <th scope="col" class="col-year">Release Year</th>
+                <th scope="col" class="col-dev">Developer</th>
+                <th scope="col" class="col-pub">Publisher</th>
+                <th scope="col" class="col-combat">Combat Style</th>
+                <th scope="col" class="col-platform">Original Platform</th>
+                <th scope="col" class="col-setting">Setting</th>
+              </tr>
+            </thead>
+            <tbody id="guess-rows"></tbody>
+          </table>
+        </div>
+
+        <!-- Empty State Prompt -->
+        <div id="empty-state" class="empty-state">
+          <div class="empty-state-inner">
+            <svg class="empty-crystal" viewBox="0 0 20 24" aria-hidden="true">
+              <use href="#icon-crystal"></use>
+            </svg>
+            <p class="empty-title">NO COMMANDS ENTERED YET</p>
+            <p class="empty-desc">
+              You have <strong>8 tries</strong> to identify the mystery JRPG. Each guess compares
+              <strong>Release Year</strong>, <strong>Developer</strong>, <strong>Publisher</strong>,
+              <strong>Combat Style</strong>, <strong>Original Platform</strong>, and <strong>Setting</strong>.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>JRPGdle • <span data-game-count>--</span> Iconic Classics • Endless Mode</span>
+      <span class="footer-sep">•</span>
+      <span>Shortcuts: <kbd>↑</kbd><kbd>↓</kbd> Navigate &nbsp;<kbd>Enter</kbd> Guess &nbsp;<kbd>M</kbd> Mute</span>
+    </footer>
+  </div>
+
+  <!-- Victory / Defeat Retro Dialog Modal (with 16-Bit Beveled Cover Art Portrait Frame) -->
+  <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="jrpg-window modal-window result-modal-window">
+      <div class="modal-banner" id="result-banner">
+        <h2 id="result-title" class="modal-title">★ VICTORY! ★</h2>
+        <p id="result-subtitle" class="modal-subtitle">You identified the mystery JRPG!</p>
+      </div>
+
+      <div class="mystery-reveal-card">
+        <div class="reveal-layout">
+          <!-- Classic 16-bit Beveled Portrait Box for Cover Art + Retro Fallback -->
+          <div class="cover-portrait-column">
+            <div class="cover-portrait-frame" id="cover-portrait-frame" data-state="loading">
+              <img
+                id="reveal-cover-img"
+                class="cover-art-img hidden"
+                alt=""
+                loading="eager"
+                decoding="async"
+                referrerpolicy="no-referrer"
+              />
+              <!-- Retro Fallback / Loading Placeholder Cartridge Card -->
+              <div id="reveal-cover-fallback" class="cover-fallback-card">
+                <svg class="fallback-crystal" viewBox="0 0 20 24" aria-hidden="true">
+                  <use href="#icon-crystal"></use>
+                </svg>
+                <span id="cover-fallback-badge" class="cover-fallback-badge">LOADING ART...</span>
+                <p id="cover-fallback-title" class="cover-fallback-title">Chrono Trigger</p>
+                <div class="cover-fallback-meta">
+                  <span id="cover-fallback-year" class="cover-fallback-year">1995</span>
+                  <span id="cover-fallback-dev" class="cover-fallback-dev">Square</span>
+                </div>
+              </div>
+            </div>
+            <span class="cover-caption" id="cover-caption">OFFICIAL BOX ART</span>
+          </div>
+
+          <!-- Mystery Game Title, Flavor, and Full Stats -->
+          <div class="reveal-details-column">
+            <div class="mystery-title-row">
+              <span class="mystery-label">MYSTERY JRPG</span>
+              <h3 id="reveal-game-title" class="reveal-game-title">Chrono Trigger</h3>
+            </div>
+            <p id="reveal-game-flavor" class="reveal-game-flavor"></p>
+
+            <dl class="reveal-stats-grid" id="reveal-stats-grid"></dl>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-streak-row">
+        <div class="modal-stat-box">
+          <span class="modal-stat-label">TRIES</span>
+          <span class="modal-stat-val" id="modal-tries">3 / 8</span>
+        </div>
+        <div class="modal-stat-box">
+          <span class="modal-stat-label">STREAK</span>
+          <span class="modal-stat-val stat-gold" id="modal-streak">1</span>
+        </div>
+        <div class="modal-stat-box">
+          <span class="modal-stat-label">BEST</span>
+          <span class="modal-stat-val" id="modal-best">1</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-next-quest" class="jrpg-btn jrpg-btn-gold">
+          <svg class="menu-hand" viewBox="0 0 24 16" aria-hidden="true"><use href="#icon-hand"></use></svg>
+          <span>NEXT QUEST</span>
+        </button>
+        <button type="button" id="btn-view-board" class="jrpg-btn jrpg-btn-secondary">
+          <svg class="menu-hand" viewBox="0 0 24 16" aria-hidden="true"><use href="#icon-hand"></use></svg>
+          <span>VIEW BOARD</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- How to Play / Rules Modal -->
+  <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="jrpg-window modal-window help-modal-window">
+      <div class="modal-banner">
+        <h2 id="help-title" class="modal-title">ADVENTURER’S GUIDE</h2>
+        <p class="modal-subtitle">How to play JRPGdle Endless Mode</p>
+      </div>
+
+      <div class="help-body">
+        <p>Guess the secret JRPG from our curated pool of <strong><span data-game-count>--</span> iconic titles</strong> within <strong>8 guesses</strong>. After each guess, six clue tiles reveal how close you are:</p>
+
+        <div class="help-legend">
+          <div class="help-legend-row">
+            <span class="help-badge tile-exact">EXACT</span>
+            <span>Attribute matches the mystery JRPG completely.</span>
+          </div>
+          <div class="help-legend-row">
+            <span class="help-badge tile-partial">PARTIAL</span>
+            <span>
+              <strong>Release Year:</strong> within ±3 years.<br />
+              <strong>Developer / Publisher:</strong> shared co-studio or direct lineage (e.g., Square ↔ Square Enix).<br />
+              <strong>Combat / Setting:</strong> at least one overlapping style or theme tag.<br />
+              <strong>Original Platform:</strong> shared launch platform or same console family (Nintendo, PlayStation, Xbox, Sega).
+            </span>
+          </div>
+          <div class="help-legend-row">
+            <span class="help-badge tile-miss">MISS</span>
+            <span>No match on this attribute.</span>
+          </div>
+          <div class="help-legend-row">
+            <span class="help-badge tile-arrow">▲ / ▼</span>
+            <span>On Release Year, <strong>▲</strong> means the mystery JRPG came out <strong>later</strong>, and <strong>▼</strong> means it came out <strong>earlier</strong>.</span>
+          </div>
+        </div>
+
+        <p class="help-tip">
+          <strong>Tip:</strong> You can type shorthands like <code>FF7</code>, <code>P5R</code>, <code>DQ11</code>, <code>SMT3</code>, or <code>FE3H</code> in the search box!
+        </p>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-close-help" class="jrpg-btn jrpg-btn-primary">
+          <svg class="menu-hand" viewBox="0 0 24 16" aria-hidden="true"><use href="#icon-hand"></use></svg>
+          <span>GOT IT!</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modular Scripts (Data -> Audio -> Cover Art -> Logic -> UI) -->
+  <script src="data/games.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/coverArt.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
